@@ -1,0 +1,3 @@
+-- Baseline OPMAINT migration
+-- Run `npm run prisma:migrate` in server/ to generate the full PostgreSQL migration.
+-- This placeholder documents the initial migration and must not replace Prisma migration tooling.

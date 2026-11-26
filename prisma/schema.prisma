@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  REQUESTER
+  AREA_OWNER
+  SAFETY_OFFICER
+  ADMIN
+}
+
+enum PermitType {
+  HOT_WORK
+  CONFINED_SPACE_ENTRY
+  WORKING_AT_HEIGHT
+  ELECTRICAL_LOTO
+}
+
+enum PermitStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  ACTIVE
+  SUSPENDED
+  REJECTED
+  EXPIRED
+  CLOSED
+  CLOSED_VERIFIED
+  CANCELLED
+}
+
+enum AuditAction {
+  PERMIT_CREATED
+  PERMIT_UPDATED
+  PERMIT_SUBMITTED
+  APPROVED
+  REJECTED
+  ACTIVATED
+  SUSPENDED
+  RESUMED
+  EXPIRED
+  CANCELLED
+  CLOSED
+  CLOSED_VERIFIED
+  WORK_LOGGED
+  EXTENSION_REQUESTED
+  EXTENSION_APPROVED
+}
+
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  role Role @default(REQUESTER)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  permits Permit[] @relation("Requester")
+  approvals Approval[]
+  auditLogs AuditLog[]
+  workLogs WorkLog[]
+  closures Closure[]
+  ownedAreas Area[] @relation("AreaOwner")
+}
+
+model Plant {
+  id String @id @default(cuid())
+  name String
+  code String @unique
+  areas Area[]
+  permits Permit[]
+}
+
+model Area {
+  id String @id @default(cuid())
+  name String
+  code String
+  plantId String
+  plant Plant @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  ownerIds String[] @default([])
+  owners User[] @relation("AreaOwner")
+  equipment Equipment[]
+  permits Permit[]
+  @@unique([plantId, code])
+  @@index([plantId])
+}
+
+model Equipment {
+  id String @id @default(cuid())
+  name String
+  tag String @unique
+  areaId String
+  area Area @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  permits Permit[]
+  @@index([areaId])
+}
+
+model Permit {
+  id String @id @default(cuid())
+  permitNumber String @unique
+  type PermitType
+  requesterId String
+  requester User @relation("Requester", fields: [requesterId], references: [id])
+  contractorTeam String
+  workDescription String
+  plantId String
+  plant Plant @relation(fields: [plantId], references: [id])
+  areaId String
+  area Area @relation(fields: [areaId], references: [id])
+  equipmentId String?
+  equipment Equipment? @relation(fields: [equipmentId], references: [id])
+  plannedStart DateTime
+  plannedEnd DateTime
+  hazards String[] @default([])
+  requiredPpe String[] @default([])
+  requiredApproverIds String[] @default([])
+  typeData Json @default("{}")
+  status PermitStatus @default(DRAFT)
+  completionNotes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  approvals Approval[]
+  auditLogs AuditLog[]
+  precautions Precaution[]
+  workLogs WorkLog[]
+  closure Closure?
+  extensions ExtensionRequest[]
+  @@index([status, type])
+  @@index([plantId, areaId])
+  @@index([requesterId])
+  @@index([plannedEnd])
+}
+
+model Approval {
+  id String @id @default(cuid())
+  permitId String
+  permit Permit @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  approverId String
+  approver User @relation(fields: [approverId], references: [id])
+  decision String
+  comment String?
+  decidedAt DateTime @default(now())
+  @@unique([permitId, approverId])
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+  permitId String?
+  permit Permit? @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id])
+  action AuditAction
+  previousValue String?
+  newValue String?
+  comment String?
+  createdAt DateTime @default(now())
+  @@index([permitId, createdAt])
+  @@index([createdAt])
+}
+
+model Precaution {
+  id String @id @default(cuid())
+  permitId String
+  permit Permit @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  description String
+  checked Boolean @default(false)
+  sortOrder Int @default(0)
+}
+
+model WorkLog {
+  id String @id @default(cuid())
+  permitId String
+  permit Permit @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id])
+  entryType String
+  description String
+  loggedAt DateTime @default(now())
+  @@index([permitId, loggedAt])
+}
+
+model Closure {
+  id String @id @default(cuid())
+  permitId String @unique
+  permit Permit @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  requesterNotes String
+  areaConditionSafe Boolean @default(false)
+  areaClean Boolean @default(false)
+  verifiedById String?
+  verifier User? @relation(fields: [verifiedById], references: [id])
+  verifiedAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model ExtensionRequest {
+  id String @id @default(cuid())
+  permitId String
+  permit Permit @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  requestedBy String
+  requestedEnd DateTime
+  reason String
+  status String @default("PENDING")
+  approvedById String?
+  createdAt DateTime @default(now())
+  @@index([permitId, status])
+}
