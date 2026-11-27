@@ -5,6 +5,7 @@ services:
     plan: free
     rootDir: server
     buildCommand: npm ci && npm run prisma:generate && npm run build
+    preDeployCommand: npm run prisma:deploy && npm run prisma:seed
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
